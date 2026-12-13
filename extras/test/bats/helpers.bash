@@ -49,7 +49,7 @@ require_integration() {
 	[[ ${TOMB_TEST_DISPOSABLE:-0} == 1 ]] || { echo 'Integration tests require TOMB_TEST_DISPOSABLE=1 in an isolated guest.' >&2; return 1; }
 	((EUID == 0)) || { echo 'Integration tests require root inside the guest.' >&2; return 1; }
 	local tool
-	for tool in cryptsetup gpg mkfs.ext4 e2fsck losetup findmnt mount umount; do
+	for tool in cryptsetup gpg mkfs.ext4 e2fsck debugfs losetup findmnt mount umount; do
 		command -v "$tool" >/dev/null || { echo "Missing integration dependency: $tool" >&2; return 1; }
 	done
 	[[ -c /dev/mapper/control ]] || { echo 'Device mapper is unavailable.' >&2; return 1; }
@@ -68,6 +68,19 @@ open_volume() {
 
 close_volume() {
 	tomb_command close "$CASE_NAME"
+}
+
+# Unmount the open volume, run a debugfs command on its ext4 filesystem and mark
+# it as having errors, so that the next open checks it.
+damage_volume() {
+	local mapper
+	mapper=$(findmnt -n -o SOURCE "$MOUNTPOINT")
+	{
+		umount "$MOUNTPOINT"
+		debugfs -w -R "$1" "$mapper"
+		debugfs -w -R 'set_super_value state 2' "$mapper"
+		cryptsetup close "${mapper##*/}"
+	} >>"$CASE_LOG" 2>&1
 }
 
 # Close only this case's mount; never invoke the legacy global `slam all` cleanup.

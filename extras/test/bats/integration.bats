@@ -93,6 +93,41 @@ teardown() { cleanup_case; }
 	close_volume
 }
 
+@test "open continues after fsck corrects the filesystem" {
+	create_volume
+	open_volume
+	head -c 40000 /dev/zero >"$MOUNTPOINT/first"
+	damage_volume 'set_inode_field first blocks 2000'
+	run open_volume
+	[ "$status" -eq 0 ]
+	[[ $output == *'i_blocks is 2000'*FIXED* ]]
+	mountpoint -q "$MOUNTPOINT"
+	close_volume
+}
+
+@test "open refuses a filesystem that fsck cannot correct" {
+	create_volume
+	open_volume
+	printf retained >"$MOUNTPOINT/retained"
+	head -c 40000 /dev/zero >"$MOUNTPOINT/first"
+	head -c 40000 /dev/zero >"$MOUNTPOINT/second"
+	damage_volume 'copy_inode first second'
+	run open_volume
+	[ "$status" -eq 1 ]
+	[[ $output == *'multiply-claimed'*'-o ro,noatime,nodev'* ]]
+	[ -z "$(losetup -j "$VOLUME")" ]
+	run mountpoint -q "$MOUNTPOINT"
+	[ "$status" -ne 0 ]
+	run open_volume -q
+	[ "$status" -eq 1 ]
+	run mountpoint -q "$MOUNTPOINT"
+	[ "$status" -ne 0 ]
+	# The contents can still be rescued read-only, as the warning suggests.
+	open_volume -o ro,noatime,nodev
+	[ "$(cat "$MOUNTPOINT/retained")" = retained ]
+	close_volume
+}
+
 @test "encrypted keys can be read from stdin" {
 	create_volume
 	tomb_command open "$VOLUME" "$MOUNTPOINT" -k - --nohook --unsafe --tomb-pwd "$TEST_PASSWORD" <"$KEY"

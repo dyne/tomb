@@ -102,6 +102,8 @@ accessible, else the tomb is mounted in a directory inside /media (if
 not available it uses /run/media/$USER).  The option \fI-o\fR can be
 used to pass mount(8) options (default: rw,noatime,nodev). The
 \fI-g\fR option is needed when using GPG encryption to recipients.
+Opening fails if fsck(8) finds errors it cannot correct in an ext3 or
+ext4 filesystem; this check is skipped when mounting read-only.
 
 .B
 .IP "list"
