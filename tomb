@@ -2707,6 +2707,11 @@ mount_tomb() {
 				else
 					_sudo fsck -p -C0 /dev/mapper/${TOMBMAPPER}
 				fi
+				# fsck(8): 4 and above mean errors left uncorrected or a failed check
+				[[ $? -lt 4 ]] || {
+					_sudo cryptsetup luksClose "${TOMBMAPPER}"
+					_warning "To rescue the files, open the tomb read-only using -o ro,noatime,nodev"
+					_failure "e2fsck failed to check ::1 mapper::" $TOMBMAPPER }
 				# TODO:     btrfs filesystem label [<device>|<mount_point>] [<newlabel>]
 				_sudo tune2fs -L $TOMBNAME /dev/mapper/${TOMBMAPPER} > /dev/null
 				;;
