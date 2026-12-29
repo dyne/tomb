@@ -8,7 +8,6 @@
 
 static int decode_mode = 0;
 int main(int argc, char *argv[]) {
-	char c;
 	char buf[3];
 	int read_bytes;
 	int opt;
@@ -35,10 +34,12 @@ int main(int argc, char *argv[]) {
 		}
 	}
 	if(decode_mode == 0) {
-		while(( c = (char)getchar() ) != EOF)
+		int c;
+		while(( c = getchar() ) != EOF)
 			printf("%02x", c);
 		return 0;
 	} else {
+		char c;
 		while( (read_bytes=fread(buf, sizeof(char), 2, stdin)) != 0) {
 			if(read_bytes == 1) buf[1]='\0';
 			sscanf(buf, "%s", &c);
